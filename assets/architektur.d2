@@ -1,0 +1,38 @@
+direction: right
+
+dev: Entwickler:innen {shape: person}
+user: Benutzer:innen {shape: person}
+
+github: GitHub {
+  repo: Git-Repository\n(App-Code, K8s-Manifeste,\nTerraform)
+  ci: GitHub Actions\n(CI)
+  repo -> ci: Push
+}
+
+tf: Terraform\n(IaC) {shape: hexagon}
+
+aws: AWS {
+  ecr: Amazon ECR\n(Container Registry) {shape: cylinder}
+
+  eks: Amazon EKS Cluster {
+    ingress: Ingress Controller\n+ TLS (Let's Encrypt)
+    app: Web-App\n(Frontend, Backend, DB)
+    argocd: ArgoCD\n(GitOps)
+    dt: Dynatrace\nOperator
+
+    ingress -> app
+    argocd -> app: Sync
+  }
+}
+
+dtsaas: Dynatrace SaaS\n(Monitoring) {shape: cloud}
+
+dev -> github.repo: git push
+github.ci -> aws.ecr: Images pushen
+github.ci -> github.repo: Image-Tag\naktualisieren
+aws.eks.argocd -> github.repo: Manifeste\nbeobachten
+aws.eks.app -> aws.ecr: Images\nziehen {style.stroke-dash: 3}
+github.repo -> tf
+tf -> aws: provisioniert
+user -> aws.eks.ingress: HTTPS
+aws.eks.dt -> dtsaas: Metriken,\nTraces, Logs
