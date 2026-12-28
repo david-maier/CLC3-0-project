@@ -10,6 +10,8 @@ on:
       - "frontend/**"
       - ".github/workflows/build-push.yml"
 
+  workflow_dispatch:
+
 env:
   AWS_REGION: eu-north-1
   ECR_NAMESPACE: clc3-proj
