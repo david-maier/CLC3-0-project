@@ -45,3 +45,47 @@ Die Web-Applikation inkl. Datenbank wird gemeinsam entwickelt (aufgeteilt in Fro
 * **Gemeinsam:** Web-Applikation, Architekturentscheidungen, Dokumentation und Präsentation
 
 Wobei die Aufteilung je nach Schwierigkeit auch ein wenig schwanken kann.
+
+---
+
+## Applikation
+
+Die Demo Applikation ist ein minimalistisches Forum. Die Logik ist bewusst klein gehalten, der Fokus liegt auf dem Deployment.
+
+```
+backend/    FastAPI + SQLAlchemy (Python)
+frontend/   React + TypeScript (Vite), ausgeliefert via nginx (locally)
+docker-compose.yml   lokaler Stack inkl. PostgreSQL
+```
+
+### Features
+
+Login (legt den Benutzer beim ersten Login an), Beitrag erstellen, Beitrag ansehen, Kommentar hinzufügen, Like (Toggle).
+
+### Lokale Entwicklung
+
+```bash
+docker compose up --build
+# Frontend: http://localhost:9090  (nginx proxyt /api an das Backend)
+```
+
+### API
+
+| Methode | Pfad | Auth | Zweck |
+|---|---|---|---|
+| GET | `/healthz` | – | Liveness/Readiness-Probe für Kubernetes |
+| POST | `/api/login` | – | Login, liefert Token |
+| GET | `/api/posts` | – | Beitragsliste |
+| POST | `/api/posts` | ja | Beitrag erstellen |
+| GET | `/api/posts/{id}` | – | Beitrag inkl. Kommentare |
+| POST | `/api/posts/{id}/comments` | ja | Kommentar hinzufügen |
+| POST | `/api/posts/{id}/like` | ja | Like setzen/entfernen |
+
+Die Authentifizierung erfolgt über eine Signatur, die im `Authorization: Bearer`-Header mitgeschickt wird. Das Backend prüft die Signatur. Allerdings hat die Signatur kein Session-State und somit kein Ablaufdatum. Dies vereinfacht später wenn wir mehrere Backend-Replicas im Cluster haben, da wir dann kein Stateful Session-Management benötigen. Allerdings ist das Sicherheitstechnisch nicht optimal. Jedoch ist der Sicherheitsaspekt nicht der Fokus des Projektes.
+
+### Konfiguration (Umgebungsvariablen Backend)
+
+| Variable | Default | Bedeutung |
+|---|---|---|
+| `DATABASE_URL` | `sqlite:///./forum.db` | SQLAlchemy-URL |
+| `SECRET_KEY` | `dev-secret` | Signatur von Token und Passwort-Hashes; im Cluster aus einem Secret |
