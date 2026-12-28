@@ -1,0 +1,101 @@
+name: Terraform
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Terraform command to run"
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+        required: true
+
+env:
+  AWS_REGION: eu-north-1
+  TF_VERSION: "1.10.5"
+
+permissions:
+  contents: read
+
+# not multiple runs of this workflow are allowed at the same time
+concurrency:
+  group: terraform-infra
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: infra
+
+jobs:
+  terraform:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: latest
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Format check
+        run: terraform fmt -check -recursive
+
+      # Reads state from S3
+      - name: Init
+        run: terraform init -input=false
+
+      - name: Validate
+        run: terraform validate
+
+      - name: tflint
+        run: |
+          tflint --init
+          tflint
+
+      - name: Plan
+        run: |
+          if [ "${{ inputs.action }}" = "destroy" ]; then
+            terraform plan -destroy -no-color -input=false -out=tfplan | tee plan.txt
+          else
+            terraform plan -no-color -input=false -out=tfplan | tee plan.txt
+          fi
+
+      - name: Plan summary
+        run: |
+          {
+            echo "### Terraform ${{ inputs.action }}"
+            echo '```'
+            grep -E '^(Plan:|No changes)' plan.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-${{ inputs.action }}
+          path: infra/tfplan
+          retention-days: 5
+
+      - name: Apply
+        if: inputs.action != 'plan'
+        run: terraform apply -input=false tfplan
+
+      - name: Outputs
+        if: inputs.action == 'apply'
+        run: |
+          {
+            echo "### Outputs"
+            echo '```'
+            terraform output -no-color | grep -v -i 'sensitive'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
