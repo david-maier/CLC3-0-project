@@ -89,3 +89,9 @@ Die Authentifizierung erfolgt über eine Signatur, die im `Authorization: Bearer
 |---|---|---|
 | `DATABASE_URL` | `sqlite:///./forum.db` | SQLAlchemy-URL |
 | `SECRET_KEY` | `dev-secret` | Signatur von Token und Passwort-Hashes; im Cluster aus einem Secret |
+
+# AWS Local Development
+Configure AWS locally. First create a IAM user with access to the resources.
+```sh
+aws configure # set aws access key, secret key and region 
+```

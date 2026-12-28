@@ -3,3 +3,14 @@ dist/
 __pycache__/
 *.db
 .venv/
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+tfplan
+*.tfplan
+.terraformrc
+terraform.rc
